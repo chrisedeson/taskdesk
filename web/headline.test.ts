@@ -21,3 +21,12 @@ test("a numbered list ahead of the first sentence is not the sentence", () => {
   assert.equal(headline("+ Moved the files. Done."), "Moved the files.");
   assert.equal(headline("2026 was the year. More."), "2026 was the year.");
 });
+
+test("nested emphasis loses every mark, and names inside it keep theirs (#4631)", () => {
+  assert.equal(noMarks("__a _b_ c__"), "a b c");
+  assert.equal(noMarks("_a __b__ c_"), "a b c");
+  assert.equal(noMarks("**a *b* c**"), "a b c");
+  assert.equal(headline("Fixed __very _important_ thing__ today."), "Fixed very important thing today.");
+  assert.equal(noMarks("__fixed parse_date in my_config.py__"), "fixed parse_date in my_config.py");
+  assert.equal(noMarks("_the MAX_RETRIES check_"), "the MAX_RETRIES check");
+});
