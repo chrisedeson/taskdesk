@@ -201,6 +201,15 @@ class DockTest {
         assertEquals("Ship it\nnow", Cards.noMarks("## Ship _it_\n> now"))
     }
 
+    @Test fun nestedEmphasis() {
+        // Nested emphasis loses every mark; names keep their underscores (web/headline.test.ts, #4631).
+        assertEquals("a b c", Cards.noMarks("__a _b_ c__"))
+        assertEquals("a b c", Cards.noMarks("_a __b__ c_"))
+        assertEquals("Fixed very important thing today.", Cards.firstSentence("Fixed __very _important_ thing__ today. More."))
+        assertEquals("Done · fixed parse_date in my_config.py", Cards.foldLineText(ChatEvent("d", kind = "done", summary = "__fixed parse_date in my_config.py__")))
+        assertEquals("Set MAX_RETRIES and init in my_config.py", Cards.noMarks("Set MAX_RETRIES and __init__ in my_config.py"))
+    }
+
     @Test fun firstSentence() {
         assertEquals("Removed the old demo tasks.", Cards.firstSentence("**Removed the old demo tasks.** Then more."))
         assertEquals("No dot here", Cards.firstSentence("No dot here\nsecond line"))

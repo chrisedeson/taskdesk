@@ -241,12 +241,12 @@ object Cards {
     /** Text without Markdown marks, line by line: `_` only as emphasis, `#`/`>` only where they start a heading or a
      *  quote, so `parse_date`, "#4512" and "a > b" keep theirs (web/headline.ts `noMarks`, as `foldLineText`). */
     fun noMarks(text: String): String =
-        text.lineSequence().joinToString("\n") { it.replace(LINE_MARK, "").replace(EMPHASIS, "$1$3").replace(Regex("[*`]"), "") }
+        text.lineSequence().joinToString("\n") { stripEmphasis(it.replace(LINE_MARK, "")).replace(Regex("[*`]"), "") }
 
     /** What the folded line of the open card says (web/dock.ts `foldLineText`). */
     fun foldLineText(card: ChatEvent): String {
         // `_` only as emphasis, `#`/`>` only where they start a heading or a quote: `parse_date`, "#4512" and "a > b" stay.
-        fun first(t: String?) = t.orEmpty().lineSequence().map { it.replace(LINE_MARK, "").replace(EMPHASIS, "$1$3").replace(Regex("[*`]"), "").trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        fun first(t: String?) = t.orEmpty().lineSequence().map { stripEmphasis(it.replace(LINE_MARK, "")).replace(Regex("[*`]"), "").trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         return when {
             card.kind == "done" -> "Done · " + first(card.summary)
             card.kind == "stack" -> "Decisions · " + first(card.title)
@@ -256,6 +256,18 @@ object Cards {
         }
     }
 
+    /** Without `_`/`__` emphasis, nested too: `__a _b_ c__` reads "a b c" (web/headline.ts `stripEmphasis`). Each pass
+     *  takes the outer pair and the next the pair it uncovered; a pass that changes the text makes it shorter. */
+    private fun stripEmphasis(text: String): String {
+        var out = text
+        var before: String
+        do {
+            before = out
+            out = out.replace(EMPHASIS, "$1$3")
+        } while (out != before)
+        return out
+    }
+
     private val EMPHASIS = Regex("""(^|[^\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}_])""")
     private val LIST_MARK = Regex("""^[>+\-\s]*(?:\d{1,9}[.)]\s+)?""")
     private val LINE_MARK = Regex("""^\s*(?:>\s*|#{1,6}(?:\s+|$))*""")
@@ -263,7 +275,7 @@ object Cards {
     /** The first sentence of a done card's summary: what an older done card folds to. */
     fun firstSentence(text: String): String {
         // `_`/`__` only as emphasis: an underscore inside a name (`parse_date`) stays (web/headline.ts `noMarks`).
-        val t = text.trim().replace(EMPHASIS, "$1$3").replace(Regex("[*`#]"), "").lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
+        val t = stripEmphasis(text.trim()).replace(Regex("[*`#]"), "").lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
             // A list or quote mark ("- ", "1. ") is not the first sentence (web/headline.ts).
             .replace(LIST_MARK, "")
         val m = Regex("""^(.+?[.!?])(\s|$)""").find(t)

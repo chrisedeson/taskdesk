@@ -4,16 +4,21 @@
 /** One `_`/`__` emphasis pair: not inside a name, and hugging its text on both sides. */
 const UNDERSCORE_EMPHASIS = /(^|[^\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}_])/gu;
 
-/** `text` without `*`, backticks and `_`/`__` emphasis. An underscore inside a name (`parse_date`, `MAX_RETRIES`) is
- *  not a mark, as in Markdown itself, and stays. Nested emphasis (`__a _b_ c__`) goes too: each pass takes the outer
- *  pair, and the next takes the pair it uncovered. Every pass that changes the text makes it shorter, so the loop ends. */
-export function noMarks(text: string): string {
-  let out = text;
-  for (let before = ""; before !== out; ) {
-    before = out;
-    out = out.replace(UNDERSCORE_EMPHASIS, "$1$3");
+/** `text` without `_`/`__` emphasis, nested too: `__a _b_ c__` reads "a b c". Each pass takes the outer pair and the next
+ *  the pair it uncovered; a pass that changes the text makes it shorter, so the loop ends. An underscore inside a name
+ *  (`parse_date`) is no mark and stays. The iPhone (TaskDetailView.swift) and Android (Dock.kt) do the same. */
+function stripEmphasis(text: string): string {
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(UNDERSCORE_EMPHASIS, "$1$3");
   }
-  return out.replace(/[*`]/g, "");
+  return text;
+}
+
+/** `text` without `*`, backticks and `_`/`__` emphasis. An underscore inside a name (`parse_date`, `MAX_RETRIES`) is
+ *  not a mark, as in Markdown itself, and stays. */
+export function noMarks(text: string): string {
+  return stripEmphasis(text).replace(/[*`]/g, "");
 }
 
 /** The first sentence of a summary as plain text, for a one-line preview. A list mark ahead of it (`-`, `+`, `1.`, `2)`)

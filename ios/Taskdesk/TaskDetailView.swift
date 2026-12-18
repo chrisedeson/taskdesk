@@ -2875,15 +2875,26 @@ struct DoneCard: View {
         return many.isEmpty ? (event.chosen.map { [$0] } ?? []) : many
     }
 
+    /// Without `_`/`__` emphasis, nested too: `__a _b_ c__` reads "a b c" (web/headline.ts `stripEmphasis`). An underscore
+    /// inside a name (`parse_date`) is no mark and stays. Each pass takes the outer pair and the next the pair it uncovered;
+    /// a pass that changes the text makes it shorter, so the loop ends.
+    static func stripEmphasis(_ text: String) -> String {
+        var out = text
+        var before: String
+        repeat {
+            before = out
+            out = out.replacingOccurrences(of: #"(^|[^\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}_])"#, with: "$1$3", options: .regularExpression)
+        } while out != before
+        return out
+    }
+
     /// The first sentence of a summary as plain text, for a one-line preview (web/headline.ts `headline`).
     static func headline(_ md: String) -> String {
         let line = md.split(separator: "\n").lazy.map { l in
-            String(l).replacingOccurrences(of: #"^[#>*+\-\s]+"#, with: "", options: .regularExpression)
+            DoneCard.stripEmphasis(String(l).replacingOccurrences(of: #"^[#>*+\-\s]+"#, with: "", options: .regularExpression)
                 // A numbered list mark ("1. Fixed it.") is not the first sentence (web/headline.ts).
                 .replacingOccurrences(of: #"^\d{1,9}[.)]\s+"#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
-                // `_`/`__` only as emphasis: an underscore inside a name (`parse_date`) stays (web/headline.ts `noMarks`).
-                .replacingOccurrences(of: #"(^|[^\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}_])"#, with: "$1$3", options: .regularExpression)
+                .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression))
                 .replacingOccurrences(of: #"[*`]"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
         }.first { !$0.isEmpty } ?? ""
